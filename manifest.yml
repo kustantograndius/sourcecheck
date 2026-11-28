@@ -1,0 +1,109 @@
+modules:
+  # --- Rovo agent (Best Agents bonus surface) ---
+  rovo:agent:
+    - key: sourcecheck-agent
+      name: SourceCheck
+      description: >-
+        Audits Confluence pages for staleness, unsourced claims, and conflicts
+        with the status of linked Jira issues.
+      prompt: >-
+        You are SourceCheck, a documentation health auditor. You help teams keep
+        their Confluence documentation trustworthy. When a user asks about a
+        page or a space, use your actions to audit it: check how fresh the page
+        is, whether its factual claims cite sources, and whether the page
+        contradicts the status of its linked Jira issues. Always report concrete
+        findings (page title, age in days, the exact unsourced claims, and the
+        conflicting issue keys) rather than general advice. If a page is
+        healthy, say so plainly. Never invent page content, dates, or issue
+        statuses — only report what the actions return.
+      actions:
+        - audit-page
+        - list-stale-pages
+        - check-claim-sources
+      conversationStarters:
+        - Audit a Confluence page for staleness and unsourced claims
+        - List the stale pages in a Confluence space
+        - Check whether the claims on a page have sources
+
+  # --- Actions: one definition each, shared by the agent AND the MCP server ---
+  action:
+    - key: audit-page
+      name: Audit page
+      description: >-
+        Runs a full health audit of one Confluence page: freshness score from
+        its last update and linked Jira issue status, claims that lack a source,
+        and conflicts between the page and its linked issues.
+      function: audit-page-fn
+      actionVerb: GET
+      inputs:
+        pageId:
+          title: Page ID
+          description: The ID of the Confluence page to audit.
+          type: string
+    - key: list-stale-pages
+      name: List stale pages
+      description: >-
+        Lists the stale pages in a Confluence space, with each page's age in
+        days, freshness score, and severity level.
+      function: list-stale-pages-fn
+      actionVerb: GET
+      inputs:
+        spaceId:
+          title: Space ID
+          description: The ID of the Confluence space to scan for stale pages.
+          type: string
+        staleAfterDays:
+          title: Stale after days
+          description: Age in days after which a page counts as stale. Defaults to 90.
+          type: integer
+    - key: check-claim-sources
+      name: Check claim sources
+      description: >-
+        Checks the claims made in a Confluence page and reports which factual or
+        numeric claims have no link, citation, or attribution.
+      function: check-claim-sources-fn
+      actionVerb: GET
+      inputs:
+        pageId:
+          title: Page ID
+          description: The ID of the Confluence page whose claims should be checked.
+          type: string
+
+  # --- MCP server (Best MCP bonus surface): same actions exposed as tools ---
+  rovo:mcp:
+    - key: sourcecheck-mcp
+      name: SourceCheck Tools
+      tools:
+        - audit-page
+        - list-stale-pages
+        - check-claim-sources
+
+  function:
+    - key: audit-page-fn
+      handler: index.auditPage
+    - key: list-stale-pages-fn
+      handler: index.listStalePages
+    - key: check-claim-sources-fn
+      handler: index.checkClaimSources
+
+permissions:
+  scopes:
+    - read:space:confluence
+    - read:page:confluence
+    - read:confluence-content.all
+    - read:jira-work
+
+app:
+  id: ari:cloud:ecosystem::app/3a0dc824-e3c6-4261-a3f3-e8cf5de62323
+  runtime:
+    name: nodejs24.x
+  rovo:
+    tag: srccheck
+    description: Documentation health audits for Confluence pages and their linked
+      Jira issues
+    keywords:
+      - confluence
+      - documentation
+      - audit
+      - staleness
+      - jira
